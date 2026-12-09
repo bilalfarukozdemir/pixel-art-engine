@@ -28,7 +28,14 @@ test('double regression: a sprite with filled colour areas reports no doubles',(
 test('double: a 2px band drawn along a whole diagonal is a fill/thickness choice, not a double',()=>{
   const band=new Painter(12,12); for(let i=0;i<8;i++){ band.px(i,i,INK); band.px(i+1,i,INK); }
   assert.equal(lintSprite(band).counts.double,0);
-  const fill=new Painter(16,16); fill.ellipse(8,8,6.5,6.5,'#4a9e3c'); fill.rect(4,4,5,5,'#8ac35a');
+  // Bilinçli: her basamağı çift (4-bağlantılı) 2:1 çizgi de tutarlı bir kalınlıktır;
+  // geometrisi dolgu şeridiyle aynı olduğu için işaretlenmez. Yalnız tek tek L-köşeler uyarı verir.
+  const doubled=new Painter(12,8);
+  for(let i=0;i<4;i++){ doubled.px(2*i,i,INK); doubled.px(2*i+1,i,INK); doubled.px(2*i+1,i+1,INK); }
+  assert.equal(lintSprite(doubled).counts.double,0);
+  // Dolgunun içinde kenardan kenara giden 2px çapraz gölge şeridi (master bunu double sanıyordu).
+  const fill=new Painter(20,20); fill.ellipse(10,10,8.5,8.5,'#4a9e3c');
+  for(let i=0;i<20;i++){ for(const dx of [0,1]){ const x=i+dx, y=i; if(fill.get(x,y)[3]) fill.px(x,y,'#2d6a2a'); } }
   assert.equal(lintSprite(fill).counts.double,0);
 });
 
@@ -37,4 +44,17 @@ test('double: engine outlines stay clean',()=>{
     const q=new Painter(32,32); q.ellipse(16,16,rx,ry,'#a8805f'); outline(q,INK);
     assert.equal(lintSprite(q).counts.double,0,`${rx}x${ry}`);
   }
+});
+
+test('double: a line that runs off the canvas edge still counts as a line',()=>{
+  // Ender'in örneği: çizgi tuval kenarında bitiyor, devamı tuvalin dışında.
+  for(const [w,h] of [[24,8],[30,16]]){
+    const p=new Painter(w,h); stairs(p,0,0,2,1,11,INK); p.px(14,6,INK);
+    const r=lintSprite(p);
+    assert.equal(r.counts.double,1,`${w}x${h}`);
+    const d=r.issues.find(i=>i.kind==='double');
+    assert.ok(d.x<=14&&d.x+d.w>14&&d.y<=6&&d.y+d.h>6,`${w}x${h} box covers (14,6)`);
+  }
+  const clean=new Painter(8,8); stairs(clean,0,0,2,1,4,INK);
+  assert.equal(lintSprite(clean).counts.double,0,'clean staircase ending at the edge');
 });

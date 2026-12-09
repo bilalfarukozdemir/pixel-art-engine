@@ -196,13 +196,17 @@ export function lintSprite(p: Painter, opts: LintOptions = {}): LintReport {
       const thin = (px: number, py: number): boolean => same8(px, py, c) <= 3;
       if (!thin(x, y) || !thin(x + dx, y) || !thin(x, y + dy)) continue;
       // Merdiven devam ediyorsa (dik kol yatayda, yatay kol dikeyde sürüyorsa) çift piksel.
-      // Ayrıca çizgi L'nin iki dış ucundan da en az bir piksel sürmeli: aksi hâlde
-      // bu bir çizgi değil, kalın bir dolgu şeridinden kalan kısa kırıntıdır.
+      // Ayrıca çizgi L'nin iki dış ucundan da en az bir piksel sürmeli (ya da tuval
+      // kenarına dayanmalı): aksi hâlde bu bir çizgi değil, kalın bir dolgu
+      // şeridinden kalan kısa kırıntıdır.
       const outward = (ex: number, ey: number, skip: number[][]): boolean => {
         for (let yy = -1; yy <= 1; yy++)
           for (let xx = -1; xx <= 1; xx++) {
             const nx = ex + xx, ny = ey + yy;
-            if ((xx || yy) && at(nx, ny) === c && !skip.some(([sx, sy]) => sx === nx && sy === ny)) return true;
+            if (!(xx || yy)) continue;
+            // Tuval kenarına dayanan çizgi tuvalin dışında sürüyor sayılır.
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) return true;
+            if (at(nx, ny) === c && !skip.some(([sx, sy]) => sx === nx && sy === ny)) return true;
           }
         return false;
       };
