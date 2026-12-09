@@ -399,13 +399,13 @@ verilince dört uçta 1 piksellik çıkıntı (nub) oluşur. Yarıçapı .5 eksi
 
 | Fonksiyon | Ne için |
 |---|---|
-| `lintSprite(p, {maxColors=16, similarDistance=20, minAlpha=128})` | Tuvali değiştirmeden rapor: `{issues, colors, counts}`. |
+| `lintSprite(p, {maxColors=16, similarDistance=20, minAlpha=128, pillowThreshold=0.75})` | Tuvali değiştirmeden rapor: `{issues, colors, counts}`. |
 | `formatLint(report)` | Okunur Türkçe satırlar. |
-| `markIssues(p, report)` | Sorunlar renkle işaretli KOPYA (nub sarı, double kırmızı, jaggy turuncu, banding mor, stray camgöbeği, similar yeşil). |
+| `markIssues(p, report)` | Sorunlar renkle işaretli KOPYA (nub sarı, double kırmızı, jaggy turuncu, banding mor, stray camgöbeği, pillow mavi, similar yeşil). |
 
 Bulgu türleri: `nub` (siluet ucunda kısa çıkıntı), `double` (1px çizgide L-köşe),
 `jaggy` (merdivende iki uzun adım arasında kısa adım), `banding` (merdiven boyunca
-yapışık eşit 1px çizgiler), `stray` (düz alanda tek piksel, bilgi), `colors`
+yapışık eşit 1px çizgiler), `stray` (düz alanda tek piksel, bilgi), `pillow` (yastık gölge: tonlar ışık yönüne değil kenar uzaklığına göre değişiyor; eşik `pillowThreshold=0.75`), `colors`
 (renk sınırı), `similar` (ayırt edilemeyen renk çifti, bilgi), `pureBlack` (bilgi).
 Sezgiseldir: yanlış pozitif olabilir, kasıtlı tek piksel (göz parıltısı) da
 işaretlenebilir. Her bulguyu görüntüde değerlendir.

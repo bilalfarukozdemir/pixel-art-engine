@@ -42,8 +42,13 @@ Temizlik, "bitti" dedikten sonraki son rötuşlardır. Her aşamada yapılabilir
 ## Motorda
 
 - `lintSprite(p)` + `formatLint` temizliğin otomatik ilk turudur: `nub`, `double`,
-  `jaggy`, `banding`, `stray`, `colors`, `similar`, `pureBlack`.
+  `jaggy`, `banding`, `stray`, `pillow`, `colors`, `similar`, `pureBlack`.
   Sezgiseldir, hakem değildir: **her bulguya görüntüde bak**.
+- `pillow`: bir parçanın tonları ışık yönüyle değil, kenara olan uzaklıkla
+  değişiyorsa (konturdan içe halka halka gölge) uyarır. Ölçü: aynı kenar
+  uzaklığındaki piksellerin ton farkı. Işıklı formda ışık ve gölge tarafı aynı
+  uzaklıkta farklı tondadır; yastık gölgede her halka tek tondur. Düz dolgu ve
+  3 iç halkadan ince parçalar atlanır. Eşik: `pillowThreshold` (0.75).
 - `markIssues(p, rapor)` → sorunları renkle işaretlenmiş kopya; büyütüp kaydet.
 - Ölçekleme ya da döndürme sonrası: `quantize(p, paletteOf(orijinal))` ile
   renkleri geri topla, sonra lint ve elle düzeltme.
