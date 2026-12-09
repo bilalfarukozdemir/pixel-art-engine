@@ -61,8 +61,9 @@ function satAt(s0: number, t: number, side: "dark" | "light", curve: SaturationC
  * Temel renk rampada aynen yer alır (index: Math.floor(steps/2)); temelin
  * alfası bütün rampaya taşınır (yarı saydam malzeme yarı saydam kalır).
  * Koyu taraf SHADOW_HUE'ya, açık taraf HIGHLIGHT_HUE'ya doğru kayar.
- * Luma soldan sağa hiçbir seçenekte azalmaz; temel saf siyah değilse koyu
- * taraf, saf beyaz değilse açık taraf kesin artar (testle garanti).
+ * Luma soldan sağa hiçbir seçenekte azalmaz. Komşu iki giriş yalnız 8-bit
+ * sınırında eşit kalabilir: ikisi de saf siyah (koyu uç) ya da ikisi de saf
+ * beyaz (açık uç). Bunun dışında artış kesindir (testle garanti).
  */
 export function hueRamp(base: ColorInput, opts: RampOptions = {}): RGBA[] {
   const n = opts.steps ?? 5;

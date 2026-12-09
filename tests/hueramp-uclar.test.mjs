@@ -18,8 +18,8 @@ test('hueRamp extreme options: luma order holds where the 40-step loop used to f
   for(let i=1;i<r4.length;i++) assert.ok(luma(r4[i])>luma(r4[i-1]),`steps=4 i=${i}`);
 });
 
-test('hueRamp luma never decreases over an option grid; strict unless the base is pure black/white',()=>{
-  const bases=['#0000ff','#ff0000','#00ff00','#ffff00','#000000','#ffffff','#808080','#202020','#e0e0e0','#3d5fc4','#a8805f'];
+test('hueRamp luma never decreases over an option grid; equal neighbours only at the 8-bit limits (both pure black or both pure white)',()=>{
+  const bases=['#0000ff','#ff0000','#00ff00','#ffff00','#000000','#ffffff','#808080','#202020','#e0e0e0','#3d5fc4','#a8805f','#010101','#fefefe','#000001','#fffffe'];
   for(const base of bases) for(const steps of [2,3,5,8,12]) for(const hueShift of [0,36,180])
     for(const saturation of ['arc','flat','vividShadows','vividHighlights'])
       for(const [darkest,lightest] of [[0.2,0.97],[0,1],[0.9,1],[0.999,1],[0,0.05],[0.5,0.51]]) {
@@ -28,8 +28,11 @@ test('hueRamp luma never decreases over an option grid; strict unless the base i
         assert.deepEqual(r[mid],hex(base),tag);
         for(let i=1;i<r.length;i++){
           assert.ok(L[i]>=L[i-1],`${tag} i=${i} decreases`);
-          const extreme=(i<=mid&&L[mid]===0)||(i>mid&&L[mid]===1);
-          if(!extreme) assert.ok(L[i]>L[i-1],`${tag} i=${i} not strict`);
+          if(L[i]===L[i-1]){
+            const k=c=>c.slice(0,3).join();
+            const blk=k(r[i])==='0,0,0'&&k(r[i-1])==='0,0,0', wht=k(r[i])==='255,255,255'&&k(r[i-1])==='255,255,255';
+            assert.ok(blk||wht,`${tag} i=${i} equal luma but not both pure black/white`);
+          }
         }
       }
 });
