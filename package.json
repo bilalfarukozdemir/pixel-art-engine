@@ -11,7 +11,8 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "examples": "tsc -p tsconfig.demo.json && node dist-demo/demo/recipes.js",
     "fx": "tsc -p tsconfig.demo.json && node dist-demo/demo/build-fx.js",
-    "examples:pixel-logic": "tsc -p tsconfig.demo.json && node dist-demo/demo/pixel-logic.js"
+    "examples:pixel-logic": "tsc -p tsconfig.demo.json && node dist-demo/demo/pixel-logic.js",
+    "examples:shading": "tsc -p tsconfig.demo.json && node dist-demo/demo/shading.js"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",

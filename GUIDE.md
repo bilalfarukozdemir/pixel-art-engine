@@ -37,6 +37,7 @@ Pixel Logic kitabından öğrenilenlerin kendi cümlelerimizle özeti
 - Temizlik ve lint: [recipes/cleanup.md](recipes/cleanup.md)
 - Anti-aliasing, çizgi ağırlığı, banding: [recipes/anti-aliasing.md](recipes/anti-aliasing.md)
 - Dithering: [recipes/dithering.md](recipes/dithering.md)
+- Işık yönü, form gölgesi, yastık gölgeden kaçınma: [recipes/shading.md](recipes/shading.md)
 - Oyun perspektifleri, izometrik: [recipes/perspective.md](recipes/perspective.md)
 - Subpiksel, seçmeli kontur: [recipes/subpixel.md](recipes/subpixel.md)
 
