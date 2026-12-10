@@ -54,3 +54,5 @@ export { subpixelShift } from './subpixel/index.js';
 export type { SubpixelOptions } from './subpixel/index.js';
 export { isoDiamond, isoBox } from './iso/index.js';
 export type { IsoBoxColors } from './iso/index.js';
+export { shadeForm } from './shading/index.js';
+export type { ShadeForm, ShadeOptions, LightDir } from './shading/index.js';

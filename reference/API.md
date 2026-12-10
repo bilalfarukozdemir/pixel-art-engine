@@ -395,6 +395,14 @@ verilince dört uçta 1 piksellik çıkıntı (nub) oluşur. Yarıçapı .5 eksi
 | `isoDiamond(p,cx,cy,w,c)` | 2:1 izometrik elmas (w 4'ün katı, yükseklik w/2). |
 | `isoBox(p,cx,cy,w,h,{top,left,right})` | İzometrik kutu. |
 
+### Işık ve gölge (`src/shading/index.ts`)
+
+| Fonksiyon | Ne için |
+|---|---|
+| `shadeForm(p, x, y, {light='top-left', form='sphere', ramp, shadowAt=0.45, highlightAt=0.9, ambient=0.15, reflect=false, minCluster=2})` | (x,y) ile aynı renkteki 4-bağlantılı bölgeyi ışık yönüne göre rampadan gölgelendirir. Varsayılan rampa `hueRamp(bölge rengi, {steps:5})`; taban ton ortada (index `floor(n/2)`). `form`: `sphere`, `cylinderX`, `cylinderY`. `light`: hazır yön adı ya da `[x,y,z]` (y aşağı). Bölge dışına dokunmaz, yalnız rampa renklerini yazar. `minCluster`'dan küçük ton adaları komşu tona katılır. Değişen piksel sayısını döner. |
+
+Tarif: ../recipes/shading.md. Görsel: `npm run examples:shading`.
+
 ### Lint (`src/lint/index.ts`)
 
 | Fonksiyon | Ne için |
