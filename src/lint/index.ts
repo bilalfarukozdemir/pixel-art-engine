@@ -229,6 +229,15 @@ function pillowIssues(g: Int32Array, w: number, h: number, threshold: number): L
 
 /** Sprite'ı tarar ve temizlik önerilerini döndürür. Tuvali değiştirmez. */
 export function lintSprite(p: Painter, opts: LintOptions = {}): LintReport {
+  const { issues, colors } = scanIssues(p, opts);
+  const merged = mergeIssues(issues);
+  const counts = { nub: 0, double: 0, jaggy: 0, banding: 0, stray: 0, pillow: 0, colors: 0, similar: 0, pureBlack: 0 } as Record<LintKind, number>;
+  for (const it of merged) counts[it.kind]++;
+  return { issues: merged, colors, counts };
+}
+
+/** Birleştirilmemiş ham bulgular (lintFix piksel piksel çalışır). */
+function scanIssues(p: Painter, opts: LintOptions & { lineOnly?: boolean }): { issues: LintIssue[]; colors: number } {
   const { w, h } = p;
   const minAlpha = opts.minAlpha ?? 128;
   const g = colorGrid(p, minAlpha);
@@ -377,6 +386,7 @@ export function lintSprite(p: Painter, opts: LintOptions = {}): LintReport {
     }
 
   // --- pillow: ton, kenar uzaklığıyla açıklanıyorsa yastık gölge ---
+  if (opts.lineOnly) return { issues, colors: 0 };
   issues.push(...pillowIssues(g, w, h, opts.pillowThreshold ?? 0.75));
 
   // --- renk kontrolleri ---
@@ -405,10 +415,7 @@ export function lintSprite(p: Painter, opts: LintOptions = {}): LintReport {
     issues.push(box("pureBlack", pos % w, Math.floor(pos / w), 1, 1));
   }
 
-  const merged = mergeIssues(issues);
-  const counts = { nub: 0, double: 0, jaggy: 0, banding: 0, stray: 0, pillow: 0, colors: 0, similar: 0, pureBlack: 0 } as Record<LintKind, number>;
-  for (const it of merged) counts[it.kind]++;
-  return { issues: merged, colors: keys.length, counts };
+  return { issues, colors: keys.length };
 }
 
 /** Raporu okunur satırlara çevirir (ajan çıktısı / konsol için). */
@@ -442,4 +449,136 @@ export function markIssues(p: Painter, report: LintReport): Painter {
       for (let x = it.x; x < it.x + it.w; x++) out.px(x, y, c);
   }
   return out;
+}
+
+// ------------------------------------------------------------
+// Otomatik düzeltme
+// ------------------------------------------------------------
+
+/** lintFix'in düzeltebildiği bulgu türleri. */
+export type FixableKind = "nub" | "double" | "stray";
+
+export interface LintFixOptions extends LintOptions {
+  /** Düzeltilecek türler. Varsayılan ["nub", "double"]. stray kasıtlı parıltıyı (göz) da siler; isteyerek aç. */
+  kinds?: ReadonlyArray<FixableKind>;
+  /** En fazla tur sayısı (her tur yeniden tarar). Varsayılan 8. */
+  maxPasses?: number;
+}
+
+export interface LintFixResult {
+  /** Türe göre düzeltilen bulgu sayısı. */
+  fixed: Record<FixableKind, number>;
+  /** Düzeltmeden önceki rapor. */
+  before: LintReport;
+  /** Düzeltmeden sonraki rapor. */
+  after: LintReport;
+}
+
+/**
+ * Lint'in basit bulgularını tuval üzerinde düzeltir (tuvali DEĞİŞTİRİR):
+ *   double  L-köşe pikseli silinir; yerine köşenin dış tarafındaki renk gelir
+ *           (şeffafsa şeffaf). Çizgi çapraz bağlı kalır.
+ *   nub     uçtaki kısa sıra bir sıra içeri çekilir: uç sıranın renkleri arkasındaki
+ *           sıraya yazılır, uç sıra şeffaf olur. Kontur korunur, uç düzleşir.
+ *   stray   tek piksel, onu çevreleyen düz rengin aynısı olur.
+ * Her düzeltme ayrı denenir ve yalnız toplam çizgi sorununu (nub, double, jaggy,
+ * banding ve seçili türler) azaltıyorsa kalır; yeni sorun doğuran geri alınır.
+ * Tur, ilerleme olmayana dek tekrarlanır. Sonucu her zaman görüntüde kontrol et.
+ */
+export function lintFix(p: Painter, opts: LintFixOptions = {}): LintFixResult {
+  const kinds = new Set<FixableKind>(opts.kinds ?? ["nub", "double"]);
+  const maxPasses = Math.max(1, Math.floor(opts.maxPasses ?? 8));
+  const minAlpha = opts.minAlpha ?? 128;
+  const before = lintSprite(p, opts);
+  const fixed: Record<FixableKind, number> = { nub: 0, double: 0, stray: 0 };
+  const { w, h, data } = p;
+  const get = (x: number, y: number): RGBA | null => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return null;
+    const i = (y * w + x) * 4;
+    return data[i + 3] >= minAlpha ? [data[i], data[i + 1], data[i + 2], data[i + 3]] : null;
+  };
+  const put = (x: number, y: number, c: RGBA | null): void => {
+    const i = (y * w + x) * 4;
+    if (c) { data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = c[3]; }
+    else { data[i] = data[i + 1] = data[i + 2] = data[i + 3] = 0; }
+  };
+  const key = (c: RGBA | null): string => (c ? c.join() : "-");
+
+  // Skor: düzeltilebilir türler + düzeltmenin doğurabileceği çizgi sorunları.
+  const scored = new Set<LintKind>(["nub", "double", "jaggy", "banding", ...kinds]);
+  const lineOpts = { ...opts, lineOnly: true };
+  // Düzeltmenin çevresindeki pencerede (±8 px) skor; önce/sonra aynı pencereyle
+  // ölçüldüğü için pencere kenarının etkisi iki tarafta da aynıdır.
+  const M = 8;
+  const score = (x0: number, y0: number, x1: number, y1: number): number => {
+    const ax = Math.max(0, x0 - M), ay = Math.max(0, y0 - M), bx = Math.min(w - 1, x1 + M), by = Math.min(h - 1, y1 + M);
+    const cw = bx - ax + 1, ch = by - ay + 1, win = new Painter(cw, ch);
+    for (let y = 0; y < ch; y++) win.data.set(data.subarray(((ay + y) * w + ax) * 4, ((ay + y) * w + bx + 1) * 4), y * cw * 4);
+    return scanIssues(win, lineOpts).issues.filter((i) => scored.has(i.kind)).length;
+  };
+
+  /** Tek bulguyu uygular; değişen pikselleri [i, eskiRGBA] olarak döner (uygulanamazsa null). */
+  const apply = (it: LintIssue): Array<[number, RGBA | null]> | null => {
+    const undo: Array<[number, RGBA | null]> = [];
+    const set = (x: number, y: number, c: RGBA | null) => { undo.push([y * w + x, get(x, y)]); put(x, y, c); };
+    const kind = it.kind as FixableKind;
+    if (kind === "stray") { set(it.x, it.y, get(it.x - 1, it.y - 1)); return undo; }
+    if (kind === "double") {
+      const { x, y } = it;
+      const c = get(x, y);
+      if (!c) return null;
+      // Kolların yönü: köşenin aynı renkli 4-komşuları; yerine köşenin dış tarafındaki çoğunluk rengi.
+      const same = (ax: number, ay: number) => key(get(ax, ay)) === key(c);
+      const dx = same(x - 1, y) ? -1 : 1, dy = same(x, y - 1) ? -1 : 1;
+      const votes = new Map<string, { c: RGBA | null; n: number }>();
+      for (const [ox, oy] of [[x - dx, y], [x, y - dy], [x - dx, y - dy]]) {
+        const o = get(ox, oy);
+        if (key(o) === key(c)) continue;
+        const v = votes.get(key(o)) ?? { c: o, n: 0 };
+        v.n++; votes.set(key(o), v);
+      }
+      let best: { c: RGBA | null; n: number } | null = null;
+      for (const v of votes.values()) if (!best || v.n > best.n) best = v;
+      set(x, y, best ? best.c : null);
+      return undo;
+    }
+    // nub: kutu uç sıradır. 1x1 kutuda yön belirsiz: önce yatay (üst/alt boş), sonra dikey.
+    const x0 = it.x, y0 = it.y, x1 = it.x + it.w - 1, y1 = it.y + it.h - 1;
+    const outward = (hz: boolean): number => {
+      for (const o of [-1, 1]) {
+        let empty = true;
+        for (let q = (hz ? x0 : y0) - 1; q <= (hz ? x1 : y1) + 1 && empty; q++)
+          if (hz ? get(q, y0 + o) : get(x0 + o, q)) empty = false;
+        if (empty) return o;
+      }
+      return 0;
+    };
+    let horiz = it.h === 1, out = outward(horiz);
+    if (!out && it.w === 1 && it.h === 1) { horiz = false; out = outward(false); }
+    if (!out) return null;
+    // Uç sıranın renkleri arkasındaki sıraya yazılır, uç sıra boşalır.
+    for (let k = 0; k < (horiz ? it.w : it.h); k++) {
+      const tx = horiz ? x0 + k : x0, ty = horiz ? y0 : y0 + k;
+      const c = get(tx, ty);
+      set(tx - (horiz ? 0 : out), ty - (horiz ? out : 0), c);
+      set(tx, ty, null);
+    }
+    return undo;
+  };
+
+  for (let pass = 0; pass < maxPasses; pass++) {
+    const raw = scanIssues(p, lineOpts).issues.filter((i) => kinds.has(i.kind as FixableKind));
+    let progress = false;
+    for (const it of raw) {
+      const bx0 = it.x - 1, by0 = it.y - 1, bx1 = it.x + it.w, by1 = it.y + it.h;
+      const was = score(bx0, by0, bx1, by1);
+      const undo = apply(it);
+      if (!undo) continue;
+      // Yalnız toplam sorunu azaltan düzeltme kalır; yeni jaggy/banding doğuran geri alınır.
+      if (score(bx0, by0, bx1, by1) < was) { fixed[it.kind as FixableKind]++; progress = true; }
+      else for (let k = undo.length - 1; k >= 0; k--) { const [i, c] = undo[k]; put(i % w, (i / w) | 0, c); }
+    }
+    if (!progress) break;
+  }
+  return { fixed, before, after: lintSprite(p, opts) };
 }

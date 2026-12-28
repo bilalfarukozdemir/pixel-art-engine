@@ -50,6 +50,11 @@ Temizlik, "bitti" dedikten sonraki son rötuşlardır. Her aşamada yapılabilir
   uzaklıkta farklı tondadır; yastık gölgede her halka tek tondur. Düz dolgu ve
   3 iç halkadan ince parçalar atlanır. Eşik: `pillowThreshold` (0.75).
 - `markIssues(p, rapor)` → sorunları renkle işaretlenmiş kopya; büyütüp kaydet.
+- `lintFix(p)` mekanik olanları düzeltir: `double` (L-köşe silinir), `nub` (uç
+  sıra içeri çekilir). `stray` için `{kinds: ['stray']}` ver; kasıtlı göz
+  parıltısını da siler. Yeni jaggy/banding doğuran düzeltme geri alınır. `jaggy`,
+  `banding` ve `pillow` çizim kararıdır; otomatik düzeltilmez. Sonuca yine bak.
+  Görsel: `npm run examples:lint-fix`.
 - Ölçekleme ya da döndürme sonrası: `quantize(p, paletteOf(orijinal))` ile
   renkleri geri topla, sonra lint ve elle düzeltme.
 - Birden fazla sürüm: aynı fonksiyonu farklı parametrelerle çağırıp yan yana

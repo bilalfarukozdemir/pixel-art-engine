@@ -40,8 +40,8 @@ export type { ScatterBounds, ScatterOptions } from './core/scatter.js';
 // dithering, perspective, cleanup, subpixel tarifleri).
 export { hueRamp, hueToward, inkOf, paletteOf, nearestColor, quantize, HIGHLIGHT_HUE, SHADOW_HUE } from './palette/index.js';
 export type { RampOptions, SaturationCurve } from './palette/index.js';
-export { lintSprite, formatLint, markIssues } from './lint/index.js';
-export type { LintKind, LintIssue, LintOptions, LintReport } from './lint/index.js';
+export { lintSprite, formatLint, markIssues, lintFix } from './lint/index.js';
+export type { LintKind, LintIssue, LintOptions, LintReport, FixableKind, LintFixOptions, LintFixResult } from './lint/index.js';
 export { stairs, runCurve, curveRunIssues } from './lineart/index.js';
 export type { RunIssue } from './lineart/index.js';
 export { selectiveOutline, colouredOutline } from './icon/selout.js';

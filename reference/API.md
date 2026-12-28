@@ -409,6 +409,7 @@ Tarif: ../recipes/shading.md. Görsel: `npm run examples:shading`.
 |---|---|
 | `lintSprite(p, {maxColors=16, similarDistance=20, minAlpha=128, pillowThreshold=0.75})` | Tuvali değiştirmeden rapor: `{issues, colors, counts}`. |
 | `formatLint(report)` | Okunur Türkçe satırlar. |
+| `lintFix(p, {kinds=['nub','double'], maxPasses=8, ...LintOptions})` | Basit bulguları tuval üzerinde düzeltir (tuvali DEĞİŞTİRİR): `double` köşe pikselini siler (yerine köşenin dış tarafındaki renk), `nub` uç sırayı bir sıra içeri çeker (kontur korunur), `stray` tek pikseli çevre rengine boyar (isteğe bağlı; göz parıltısını da siler). Her düzeltme ayrı denenir; toplam çizgi sorununu (nub, double, jaggy, banding) azaltmayan geri alınır. Döner: `{fixed, before, after}`. |
 | `markIssues(p, report)` | Sorunlar renkle işaretli KOPYA (nub sarı, double kırmızı, jaggy turuncu, banding mor, stray camgöbeği, pillow mavi, similar yeşil). |
 
 Bulgu türleri: `nub` (siluet ucunda kısa çıkıntı), `double` (ince 1px çizgide tek tek
