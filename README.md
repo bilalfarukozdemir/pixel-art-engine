@@ -2,8 +2,11 @@
 
 Kodla, piksel piksel çizilen piksel sanat motoru. Temel çizim hattında yapay zekâ,
 diffusion ya da hazır asset yok: sprite, bina ve sahneler matematikle (şekil, palet,
-ışık, outline) üretilir. İsteğe bağlı karma görüntü hattı dış görselleri de işler. TypeScript; çizim çekirdeği bağımlılıksız, GIF dışa aktarımı için yalnız
-`gifenc` kullanılır.
+ışık, outline) üretilir. Motor çizdiğini ışığa göre gölgelendirir, piksel hatalarını
+bulur ve basit olanları düzeltir.
+
+TypeScript. Çizim çekirdeği bağımlılıksız; GIF dışa aktarımı için yalnız `gifenc`
+kullanılır. İsteğe bağlı karma görüntü hattı dış görselleri de işler.
 
 ## Bu teknikle yaptıklarımız
 
@@ -27,62 +30,75 @@ betikleri burada yazıldı; aşağıdakiler o betiklerle üretildi.
 
 ## Hızlı başlangıç
 
-```ts
-import { writeFileSync } from "node:fs";
-import { Painter } from "./src/index.js";
-import { encodePng } from "./src/output/png.js"; // Node-only, ayrı import
-
-const p = new Painter(64, 48);
-p.fill("#0d0b10");
-p.ellipse(32, 24, 10, 8, "#8aab52");
-writeFileSync("out.png", encodePng(p));
-```
-
 ```bash
 npm install
-npm test          # derler ve testleri çalıştırır
-npm run examples  # önce/sonra tarif örneğini reports/ altına üretir
-npm run examples:pixel-logic  # renk rampası, AA, sel-out, lint, dither tablosu
+npm run build
+npm test
+```
+
+`npm run build` sonrasında depo kökünde bir `.mjs` dosyasıyla çalışır:
+
+```js
+import { writeFileSync } from "node:fs";
+import { Painter, shadeForm, outline, inkOf, lintSprite, lintFix, formatLint } from "./dist/index.js";
+import { encodePng } from "./dist/output/png.js"; // Node-only, ayrı import
+
+const p = new Painter(32, 32);
+p.ellipse(16, 16, 10, 10, "#c0504d");          // 1. düz renkle silueti çiz
+shadeForm(p, 16, 16, { light: "top-left" });   // 2. ışık yönüne göre gölgelendir
+outline(p, inkOf("#c0504d"));                  // 3. kontur çek
+console.log(formatLint(lintSprite(p)));        // 4. piksel hatalarını listele
+lintFix(p);                                    // 5. basit olanları düzelt
+writeFileSync("kure.png", encodePng(p));
 ```
 
 Tarayıcıda `src/output/canvas.ts` ile doğrudan Canvas'a çizilir; Node'da
 `src/output/png.ts` bağımlılıksız PNG yazar.
 
-Üretilen sprite Aseprite'ta rötuşlanabilir: `src/output/aseprite.ts` kareleri,
-katmanları ve animasyon etiketlerini `.aseprite` dosyasına yazar.
+## Gölgelendirme
 
-```ts
-import { encodeAseprite } from "./src/output/aseprite.js"; // Node-only, ayrı import
+`shadeForm` düz renkli bir bölgeyi tek ışık yönüne göre rampadan gölgelendirir. Küre
+ve silindir formları var; kontura dokunmaz, ara renk üretmez. Üstte düz renk, altta
+`shadeForm` (yeşil kürede ışık sağdan geliyor):
 
-writeFileSync("okcu.aseprite", encodeAseprite({
-  frames: [
-    { delayMs: 120, layers: [{ name: "govde", painter: a1 }, { name: "yay", painter: a2 }] },
-    { delayMs: 120, layers: [{ name: "govde", painter: b1 }, { name: "yay", painter: b2 }] },
-  ],
-  tags: [{ name: "atis", from: 0, to: 1 }],
-}));
+![shadeForm: düz renk ve gölgelendirilmiş hâli](reports/shading.png)
+
+## Denetim ve otomatik düzeltme
+
+`lintSprite` sık yapılan piksel hatalarını bulur: uçta kalan çıkıntı (`nub`), L-köşe
+(`double`), düzensiz çizgi adımı (`jaggy`), `banding`, tek başına piksel (`stray`),
+yastık gölge (`pillow`) ve palet sorunları. `lintFix` bunlardan `nub` ve `double`
+olanları düzeltir, istenirse `stray` için de çalışır. Solda işaretli özgün çizim,
+ortada düzeltilmiş hâli, sağda kalan bulgular:
+
+![lintFix: işaretli, düzeltilmiş ve yeniden denetlenmiş çizimler](reports/lint-fix.png)
+
+Lint sezgiseldir, sonuca her zaman gözle bak.
+
+## Renk, çizgi ve doku
+
+![Renk rampası, kontur, eğri, dither, izometrik kutu ve subpiksel örnekleri](reports/pixel-logic.png)
+
+| İş | Fonksiyonlar |
+|---|---|
+| Gölgede soğuğa, ışıkta sıcağa kayan renk rampası | `hueRamp`, `inkOf` |
+| Işığa göre değişen ya da renkli kontur | `selectiveOutline`, `colouredOutline` |
+| Temiz merdiven çizgi ve eğri | `stairs`, `runCurve` |
+| Kenar yumuşatma (AA) | `aaEllipse`, `aaPoly` |
+| Dither ve bantlı gökyüzü | `ditherRect`, `ditherBands` |
+| İzometrik kutu ve elmas | `isoBox`, `isoDiamond` |
+| Yarım piksellik ara kare | `subpixelShift` |
+
+Örnek görselleri yeniden üretmek için (`reports/` altına yazar):
+
+```bash
+npm run examples              # tariflerin önce/sonra karşılaştırması
+npm run examples:pixel-logic  # renk, kontur, eğri, dither, izometrik
+npm run examples:shading      # shadeForm
+npm run examples:lint-fix     # lintFix
 ```
 
-## Yeni (Kasım 2026): karma görüntü hattı, organik çizim, zamanlı efektler
-
-Kodla çizimin yanına isteğe bağlı **karma görüntü hattı** eklendi: dışarıdan gelen
-bir görseli (yapay zekâ çıktısı dahil) piksel ızgarasına ve sınırlı palete oturtur.
-`resizeArea` alfa ağırlıklı küçültür ve yeni `Painter` döndürür; `chromaKey`,
-`quantizeKMeans` ve `despeckle` verilen resmi yerinde işler. PNG okuma şimdilik
-8-bit, interlace olmayan RGB/RGBA ile sınırlı.
-
-```ts
-import { readFileSync, writeFileSync } from "node:fs";
-import { resizeArea, chromaKey, quantizeKMeans, despeckle } from "./src/index.js";
-import { decodePng, encodePng } from "./src/output/png.js"; // Node-only
-
-const source = decodePng(readFileSync("kaynak.png"));
-chromaKey(source, { key: "#ff00ff" });
-const sprite = resizeArea(source, 64); // en fazla kaynak genişliği; yükseklik orantılı
-quantizeKMeans(sprite, 16, { seed: 7 });
-despeckle(sprite, 6);
-writeFileSync("sprite.png", encodePng(sprite));
-```
+## Organik çizim ve efektler
 
 Organik kenarlar için `stroke`, `wobblePoly`, `erode`, `roughTower`; tekrarlanabilir
 gürültü için `H32`, `vnoise`, `fbm` var. Zamanlı efektler `Particles` ile kıvılcım,
@@ -102,9 +118,7 @@ const frames = renderEffect(sparkBurst, { seed: 7, opts: { depth: 8 } });
 const preview = contactSheet(frames, { cols: 6, scale: 2 });
 ```
 
-### Sahne dekoru yardımcıları: döndürme, saçma, toz
-
-`npm run build` sonrasında depo kökünde çalıştırılabilir:
+### Sahne dekoru: döndürme, saçma, toz
 
 `rotateImage` resmi en yakın komşuyla döndürüp yeni `Painter` üretir; `scatterPoints` tohumlanmış rastgelelikle sınırlar içine noktalar yerleştirir. `dustPuff` kısa, yukarı açılan bir toz bulutu üretir ve `renderEffect` ile karelere çevrilir.
 
@@ -119,6 +133,44 @@ const places = scatterPoints({ x: 8, y: 12, w: 72, h: 44 }, 3, mulberry32(7), { 
 const scene = new Painter(96, 72);
 for (const p of places) scene.blit(crate, p.x, p.y);
 const dustFrames = renderEffect(dustPuff, { seed: 7 });
+```
+
+## Karma görüntü hattı
+
+İsteğe bağlıdır: dışarıdan gelen bir görseli (yapay zekâ çıktısı dahil) piksel
+ızgarasına ve sınırlı palete oturtur.
+`resizeArea` alfa ağırlıklı küçültür ve yeni `Painter` döndürür; `chromaKey`,
+`quantizeKMeans` ve `despeckle` verilen resmi yerinde işler. PNG okuma şimdilik
+8-bit, interlace olmayan RGB/RGBA ile sınırlı.
+
+```ts
+import { readFileSync, writeFileSync } from "node:fs";
+import { resizeArea, chromaKey, quantizeKMeans, despeckle } from "./src/index.js";
+import { decodePng, encodePng } from "./src/output/png.js"; // Node-only
+
+const source = decodePng(readFileSync("kaynak.png"));
+chromaKey(source, { key: "#ff00ff" });
+const sprite = resizeArea(source, 64); // en fazla kaynak genişliği; yükseklik orantılı
+quantizeKMeans(sprite, 16, { seed: 7 });
+despeckle(sprite, 6);
+writeFileSync("sprite.png", encodePng(sprite));
+```
+
+## Dışa aktarım
+
+Üretilen sprite Aseprite'ta rötuşlanabilir: `src/output/aseprite.ts` kareleri,
+katmanları ve animasyon etiketlerini `.aseprite` dosyasına yazar.
+
+```ts
+import { encodeAseprite } from "./src/output/aseprite.js"; // Node-only, ayrı import
+
+writeFileSync("okcu.aseprite", encodeAseprite({
+  frames: [
+    { delayMs: 120, layers: [{ name: "govde", painter: a1 }, { name: "yay", painter: a2 }] },
+    { delayMs: 120, layers: [{ name: "govde", painter: b1 }, { name: "yay", painter: b2 }] },
+  ],
+  tags: [{ name: "atis", from: 0, to: 1 }],
+}));
 ```
 
 `encodeSheet` tek satırlık PNG, animasyon/süre/pivot JSON'u ve etiketli Aseprite
@@ -139,10 +191,10 @@ const sheet = encodeSheet({
 }); // sheet.png: Buffer, sheet.json: string, sheet.aseprite: Buffer
 ```
 
-**Davranış değişikliği:** `px(x, y, c)` artık düz RGBA üzerinde Porter-Duff
-source-over harmanlar. Saydam hedefe yarı saydam renk yazınca RGB koyulaşmaz;
-yarı saydam katmanların alfa değeri de birleşir. Opak hedefte önceki sonuç korunur.
-Saydam sprite, ışık ve sis çıktılarınızı bu değişiklikle yeniden gözden geçirin.
+## Saydamlık
+
+`px(x, y, c)` düz RGBA üzerinde Porter-Duff source-over harmanlar. Saydam hedefe yarı
+saydam renk yazınca RGB koyulaşmaz; yarı saydam katmanların alfa değeri de birleşir.
 
 ## Nereden okunur
 
